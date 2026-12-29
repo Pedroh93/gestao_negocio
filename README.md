@@ -118,4 +118,3 @@ Os testes cobrem as regras de datas, férias e conflitos em `src/lib`.
 - Usar na interface as regras de `src/lib`, já cobertas por testes.
 - Adicionar autenticação de usuários.
 
-
