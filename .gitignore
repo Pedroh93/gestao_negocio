@@ -1,0 +1,22 @@
+
+# Dependências e builds
+node_modules/
+dist/
+server/node_modules/
+
+
+.env
+.env.*
+.env.example
+.env.local
+.env.*.local
+*.pem
+*.key
+
+*.log
+*.sql.bak
+pgdata/
+
+# Sistema
+.DS_Store
+Thumbs.db
