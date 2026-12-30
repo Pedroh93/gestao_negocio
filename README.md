@@ -73,7 +73,7 @@ Aplicação web full stack para montar a escala de trabalho de uma equipe e cont
    docker compose up -d --build
    ```
 
-5. Acesse [http://localhost:8080](http://localhost:8080).
+5. Acesse [http://localhost:8081](http://localhost:8081).
 
 Para parar a aplicação, use `docker compose down`. Os dados são mantidos; o comando `docker compose down -v` apaga também o banco.
 
