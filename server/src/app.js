@@ -1,5 +1,6 @@
 import express from "express";
 import cookieParser from "cookie-parser";
+import { authRouter, requireUser } from "./auth.js";
 import crypto from "node:crypto";
 import { scheduleSchema } from "./schema.js";
 import * as repo from "./repo.js";

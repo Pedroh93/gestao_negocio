@@ -101,7 +101,7 @@ function detectVacationConflicts(people) {
   return conflicts;
 }
 
-export default function App() {
+export default function App({ user, onLogout }) {
   const todayISO = useMemo(() => toLocalISO(new Date()), []);
   const [schedules, setSchedules] = useState([]);
   const [activeId, setActiveId] = useState(null);
@@ -333,7 +333,16 @@ export default function App() {
           >
             <span>Regras</span>
           </button>
-        </nav>
+             </nav>
+
+        <div className="sidebar-user">
+          <span className="user-avatar">{user.name.charAt(0).toUpperCase()}</span>
+          <div className="user-info">
+            <strong>{user.name}</strong>
+            <span>{user.email}</span>
+          </div>
+          <button type="button" className="logout-btn" onClick={onLogout}>Sair</button>
+        </div>
 
         <div className="sidebar-footer">
           <span
@@ -341,15 +350,6 @@ export default function App() {
               status === "saving" ? "saving" : status === "error" ? "error" : ""
             }`}
           />
-          <span>
-            {status === "saving"
-              ? "Salvando..."
-              : status === "error"
-              ? "Erro de conexão"
-              : dirty
-              ? "Alterações não salvas"
-              : "Sincronizado"}
-          </span>
         </div>
       </aside>
 
