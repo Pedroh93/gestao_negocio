@@ -1,6 +1,6 @@
 # Gestão de Escalas e Férias
 
-Aplicação web full stack para montar a escala de trabalho de uma equipe e controlar as férias no mesmo lugar. Os colaboradores são cadastrados uma única vez, e quem está de férias aparece automaticamente na escala e sai da contagem de efetivo do dia.
+Aplicação web full stack para montar a escala de trabalho de uma equipe, controlar as férias e acompanhar cobranças no mesmo lugar. Os colaboradores são cadastrados uma única vez, e quem está de férias aparece automaticamente na escala e sai da contagem de efetivo do dia.
 
 ## Funcionalidades
 
@@ -29,10 +29,16 @@ Aplicação web full stack para montar a escala de trabalho de uma equipe e cont
 - Meta de folgas por pessoa.
 - Efetivo mínimo e máximo e duração do turno para cada dia da semana.
 
+### Cobranças e recebimentos
+- Cadastro, edição e exclusão de cobranças por cliente.
+- Vencimento por data ou por prazo em dias.
+- Marcação de recebido, com opção de desfazer.
+- Totais de valores atrasados, a receber e recebidos.
+
 ### Dados
 - Persistência em PostgreSQL, com gravação em transação.
 - Validação dos dados na API, incluindo datas inexistentes (como 31 de fevereiro).
-- Sem login: cada navegador recebe um espaço próprio, identificado por um cookie `HttpOnly`. Se o cookie for apagado, o acesso aos dados daquele espaço é perdido.
+- Login com e-mail e senha: a senha é guardada como hash (scrypt), a sessão usa cookie `HttpOnly` e expira em 8 horas, e há limite de tentativas.
 
 ## Tecnologias
 
@@ -55,17 +61,14 @@ Aplicação web full stack para montar a escala de trabalho de uma equipe e cont
    cd Gestao_Negocio
    ```
 
-2. Crie o arquivo `.env` a partir do modelo:
+2. Crie um arquivo `.env` na raiz do projeto, com uma senha sua:
 
-   ```bash
-   # Linux e macOS
-   cp .env.example .env
-
-   # Windows (PowerShell)
-   Copy-Item .env.example .env
+   ```env
+   POSTGRES_PASSWORD=troque-por-uma-senha
+   WEB_PORT=8081
    ```
 
-3. Abra o `.env` e troque o valor de `POSTGRES_PASSWORD`.
+3. Salve o arquivo. Ele não é enviado ao Git.
 
 4. Suba os containers:
 
@@ -73,7 +76,7 @@ Aplicação web full stack para montar a escala de trabalho de uma equipe e cont
    docker compose up -d --build
    ```
 
-5. Acesse [http://localhost:8081](http://localhost:8081).
+5. Acesse [http://localhost:8081](http://localhost:8081) e crie sua conta.
 
 Para parar a aplicação, use `docker compose down`. Os dados são mantidos; o comando `docker compose down -v` apaga também o banco.
 
@@ -93,17 +96,29 @@ Os testes cobrem as regras de datas, férias e conflitos em `src/lib`.
 | Método | Rota | Descrição |
 | --- | --- | --- |
 | GET | `/api/health` | Verifica a API e o banco |
+| POST | `/api/auth/register` | Cria uma conta |
+| POST | `/api/auth/login` | Entra na conta |
+| GET | `/api/auth/me` | Retorna o usuário logado |
+| POST | `/api/auth/logout` | Encerra a sessão |
 | GET | `/api/schedules` | Lista as escalas |
 | POST | `/api/schedules` | Cria uma escala |
 | GET | `/api/schedules/:id` | Retorna uma escala com os colaboradores |
 | PUT | `/api/schedules/:id` | Atualiza uma escala |
 | DELETE | `/api/schedules/:id` | Exclui uma escala |
+| GET, POST | `/api/schedules/:scheduleId/people` | Lista e cadastra colaboradores |
+| GET, PUT, DELETE | `/api/schedules/:scheduleId/people/:id` | Consulta, atualiza e exclui um colaborador |
+| GET, POST | `/api/receivables` | Lista e cadastra cobranças |
+| PUT, DELETE | `/api/receivables/:id` | Atualiza e exclui uma cobrança |
+| PUT | `/api/receivables/:id/payment` | Marca ou desfaz o recebimento |
+
+As rotas de escalas, colaboradores e cobranças exigem login.
 
 ## Estrutura
 
 ```text
 ├── src/              # Front-end React
 │   └── lib/          # Regras de datas, escala e férias
+├── public/           # Tela de cobranças (HTML)
 ├── server/
 │   ├── src/          # API Express
 │   └── sql/          # Criação das tabelas
@@ -116,5 +131,5 @@ Os testes cobrem as regras de datas, férias e conflitos em `src/lib`.
 
 - Validar saldo e sobreposição de períodos do mesmo colaborador no registro de férias.
 - Usar na interface as regras de `src/lib`, já cobertas por testes.
-- Adicionar autenticação de usuários.
-
+- Recuperação de senha.
+- Testes automatizados da API.
