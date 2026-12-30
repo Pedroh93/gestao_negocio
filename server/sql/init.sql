@@ -40,3 +40,13 @@ CREATE TABLE IF NOT EXISTS sessions (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   expires_at TIMESTAMPTZ NOT NULL
 );
+CREATE TABLE IF NOT EXISTS receivables (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  customer TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  amount_cents BIGINT NOT NULL CHECK (amount_cents > 0),
+  due_date DATE NOT NULL,
+  received_on DATE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

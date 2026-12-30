@@ -333,6 +333,9 @@ export default function App({ user, onLogout }) {
           >
             <span>Regras</span>
           </button>
+                    <a className="nav-item" href="/cobrancas.html" target="_blank" style={{ textDecoration: "none" }}>
+            <span>Cobranças & Recebimentos</span>
+          </a>
              </nav>
 
         <div className="sidebar-user">

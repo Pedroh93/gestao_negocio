@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cobranças</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+  form, .resumo { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  input, button { font: inherit; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
+  button { cursor: pointer; }
+  .principal { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .resumo div { flex: 1; min-width: 140px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; }
+  .resumo b { display: block; font-size: 20px; }
+  .tabela { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; background: #fff; }
+  th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e2e8f0; }
+  .atrasado { color: #b91c1c; } .hoje { color: #b45309; } .recebido { color: #047857; }
+  #erro { color: #b91c1c; }
+</style>
+</head>
+<body>
+  <p><a href="/">← Voltar ao app</a></p>
+  <h1>Cobranças e Recebimentos</h1>
+  <p id="erro" role="alert"></p>
+
+  <div class="resumo">
+    <div>Atrasado <b id="atrasado" class="atrasado"></b></div>
+    <div>A receber <b id="aberto"></b></div>
+    <div>Recebido <b id="recebido" class="recebido"></b></div>
+  </div>
+
+  <form id="form">
+    <input id="customer" placeholder="Cliente" maxlength="120" required>
+    <input id="description" placeholder="Descrição" maxlength="240">
+    <input id="amount" type="number" step="0.01" min="0.01" placeholder="Valor (R$)" required>
+        <input id="prazo" type="number" min="0" max="3650" step="1" placeholder="Prazo (dias)" aria-label="Prazo em dias">
+    <input id="dueDate" type="date" required aria-label="Dia da cobrança">
+    <button class="principal" id="salvar">Cadastrar</button>
+    <button type="button" id="cancelar" hidden>Cancelar</button>
+  </form>
+
+  <div class="tabela">
+    <table>
+      <thead><tr><th>Dia</th><th>Cliente</th><th>Valor</th><th>Situação</th><th>Ações</th></tr></thead>
+      <tbody id="lista"></tbody>
+    </table>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const moeda = (centavos) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const hoje = () => new Date().toLocaleDateString("sv-SE"); // AAAA-MM-DD no horário local
+  let editando = null;
+
+  async function api(caminho, method = "GET", corpo) {
+    const res = await fetch("/api/receivables" + caminho, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: corpo && JSON.stringify(corpo),
+    });
+    if (res.status === 401) throw new Error("Faça login no app e recarregue esta página.");
+    if (res.status === 204) return null;
+    const dados = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(dados?.error || "Erro " + res.status);
+    return dados;
+  }
+
+  async function executar(acao) {
+    $("erro").textContent = "";
+    try { await acao(); await carregar(); return true; }
+    catch (e) { $("erro").textContent = e.message; return false; }
+  }
+
+    const diasAte = (data) => Math.round((Date.parse(data) - Date.parse(hoje())) / 86400000);
+  const dias = (n) => `${n} ${n === 1 ? "dia" : "dias"}`;
+
+  function situacao(i) {
+    if (i.receivedOn) return ["recebido", "Recebido"];
+    const falta = diasAte(i.dueDate);
+    if (falta < 0) return ["atrasado", `Atrasado há ${dias(-falta)}`];
+    return falta === 0 ? ["hoje", "Cobrar hoje"] : ["", `Vence em ${dias(falta)}`];
+  }
+
+  function botao(texto, aoClicar) {
+    const b = document.createElement("button");
+    b.textContent = texto;
+    b.onclick = aoClicar;
+    return b;
+  }
+
+  async function carregar() {
+    const itens = await api("");
+    const soma = (filtro) => moeda(itens.filter(filtro).reduce((t, i) => t + i.amountCents, 0));
+    $("atrasado").textContent = soma((i) => situacao(i)[0] === "atrasado");
+    $("aberto").textContent = soma((i) => !i.receivedOn);
+    $("recebido").textContent = soma((i) => i.receivedOn);
+
+    $("lista").replaceChildren(...itens.map((i) => {
+      const tr = document.createElement("tr");
+      const [classe, texto] = situacao(i);
+      const cliente = i.description ? `${i.customer} (${i.description})` : i.customer;
+      // textContent impede que um texto digitado vire HTML
+      for (const valor of [i.dueDate.split("-").reverse().join("/"), cliente, moeda(i.amountCents), texto]) {
+        tr.insertCell().textContent = valor;
+      }
+      tr.cells[3].className = classe;
+      tr.insertCell().append(
+        botao(i.receivedOn ? "Desfazer" : "Recebi", () =>
+          executar(() => api(`/${i.id}/payment`, "PUT", { receivedOn: i.receivedOn ? null : hoje() }))),
+        botao("Editar", () => editar(i)),
+        botao("Excluir", () => {
+          if (!confirm(`Excluir o lançamento de ${i.customer}?`)) return;
+          if (editando === i.id) limpar();
+          executar(() => api(`/${i.id}`, "DELETE"));
+        })
+      );
+      return tr;
+    }));
+  }
+
+  function editar(i) {
+    editando = i.id;
+    $("customer").value = i.customer;
+    $("description").value = i.description;
+    $("amount").value = (i.amountCents / 100).toFixed(2);
+    $("dueDate").value = i.dueDate;
+        $("dueDate").oninput();
+    $("salvar").textContent = "Salvar";
+    $("cancelar").hidden = false;
+  }
+
+  function limpar() {
+    editando = null;
+    $("form").reset();
+    $("salvar").textContent = "Cadastrar";
+    $("cancelar").hidden = true;
+  }
+
+  $("cancelar").onclick = limpar;
+    $("prazo").oninput = () => {
+    if ($("prazo").value === "") return;
+    const d = new Date();
+    d.setDate(d.getDate() + Number($("prazo").value));
+    $("dueDate").value = d.toLocaleDateString("sv-SE");
+  };
+  $("dueDate").oninput = () => {
+    const dias = diasAte($("dueDate").value);
+    $("prazo").value = dias >= 0 ? dias : "";
+  };
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const corpo = {
+      customer: $("customer").value,
+      description: $("description").value,
+      amountCents: Math.round(Number($("amount").value) * 100),
+      dueDate: $("dueDate").value,
+    };
+    $("salvar").disabled = true;
+    const ok = await executar(() => api(editando ? `/${editando}` : "", editando ? "PUT" : "POST", corpo));
+    $("salvar").disabled = false;
+    if (ok) limpar();
+  };
+
+  executar(async () => {});
+</script>
+</body>
+</html>

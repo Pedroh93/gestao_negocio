@@ -1,6 +1,8 @@
 import express from "express";
 import cookieParser from "cookie-parser";
 import { authRouter, requireUser } from "./auth.js";
+import { receivablesRouter } from "./receivables.js";
+import { peopleRouter } from "./people.js";
 import crypto from "node:crypto";
 import { scheduleSchema } from "./schema.js";
 import * as repo from "./repo.js";
@@ -15,7 +17,8 @@ export function createApp() {
 
   app.use("/api/auth", authRouter);
   app.use("/api/schedules", requireUser);
-
+  app.use("/api/receivables", requireUser, receivablesRouter);
+  app.use("/api/schedules/:scheduleId/people", peopleRouter);
   app.get("/api/health", async (_req, res) => {
     try {
       await pool.query("SELECT 1");
