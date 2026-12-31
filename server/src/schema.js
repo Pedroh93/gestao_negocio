@@ -45,6 +45,7 @@ export const rulesSchema = z.object({
       })
     )
     .length(7),
+      rotationDays: z.array(z.number().int().min(0).max(6)).default([5, 6]),
 });
 
 export const scheduleSchema = z.object({

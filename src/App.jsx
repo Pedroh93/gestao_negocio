@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { api } from "./api.js";
-import MonthView from "./MonthView.jsx";   // aqui  
+import MonthView from "./MonthView.jsx"; 
+import { rotateOffDays } from "./lib/schedule.js";   
 const DAY_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 
 const DEFAULT_RULES = {
@@ -112,12 +113,10 @@ export default function App({ user, onLogout }) {
   const [toast, setToast] = useState(null);
   const [dirty, setDirty] = useState(false);
 
-  // Filtros de férias
   const [search, setSearch] = useState("");
   const [deptoFilter, setDeptoFilter] = useState("todos");
   const [situacaoFilter, setSituacaoFilter] = useState("todos");
 
-  // Modais
   const [personModal, setPersonModal] = useState(null); // null | { mode, data }
   const [vacationModal, setVacationModal] = useState(null); // null | personId
 
@@ -209,6 +208,25 @@ export default function App({ user, onLogout }) {
         };
       }),
     }));
+  };
+  
+  const rotationDays = schedule?.rules.rotationDays ?? [5, 6]; // 5 = Sáb, 6 = Dom
+
+  const toggleRotationDay = (day) => {
+    updateScheduleLocal((prev) => {
+      const days = prev.rules.rotationDays ?? [5, 6];
+      const next = days.includes(day) ? days.filter((d) => d !== day) : [...days, day].sort();
+      return { ...prev, rules: { ...prev.rules, rotationDays: next } };
+    });
+  };
+
+  const rotateWeek = () => {
+    const people = rotateOffDays(schedule.people, rotationDays, getWeekDates(refDate));
+    if (people.every((p, i) => String(p.off) === String(schedule.people[i].off))) {
+      return showToast("Nada mudou. Marque folgas diferentes nos dias do rodízio.", true);
+    }
+    updateScheduleLocal((prev) => ({ ...prev, people }));
+    showToast("Escala rodada. Confira e clique em salvar.");
   };
 
   const weekDates = useMemo(() => getWeekDates(refDate), [refDate]);
@@ -550,6 +568,13 @@ export default function App({ user, onLogout }) {
                     )}
                   </table>
                 </div>
+                                {schedule.people.length > 0 && (
+                  <div className="card-body">
+                    <button className="btn btn-primary" onClick={rotateWeek} disabled={rotationDays.length === 0}>
+                      Rodar escala ({rotationDays.map((d) => DAY_LABELS[d]).join(", ") || "sem dias"})
+                    </button>
+                  </div>
+                )}
               </div>
                          <MonthView people={schedule.people} refDate={refDate} /> 
             </>
@@ -783,6 +808,27 @@ export default function App({ user, onLogout }) {
                         }
                       />
                     </div>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="card">
+                <div className="card-header">
+                  <h2>Rodízio da escala</h2>
+                </div>
+                <div className="card-body">
+                  <p>Escolha os dias em que as folgas vão rodar entre os colaboradores.</p>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 16, marginTop: 8 }}>
+                    {DAY_LABELS.map((label, i) => (
+                      <label key={label}>
+                        <input
+                          type="checkbox"
+                          checked={rotationDays.includes(i)}
+                          onChange={() => toggleRotationDay(i)}
+                        />{" "}
+                        {label}
+                      </label>
+                    ))}
                   </div>
                 </div>
               </div>

@@ -2,10 +2,9 @@ import { daysBetweenInclusive, isDateInRange, todayLocalISO, parseLocalDate, isV
 import { ValidationError } from "./errors.js";
 export const DEFAULT_RULES = {
   offPerPerson: 2,
-  weeklyMinutes: 2640, // 44h
-  maxExtraMinutes: 600, // 10h
-  vacationDaysPerYear: 30, // Configurável na aba Regras
-  maxAbonoDays: 10, // Configurável na aba Regras
+  weeklyMinutes: 2640, 
+  maxExtraMinutes: 600, 
+  vacationDaysPerYear: 30,
   perDay: Array.from({ length: 7 }, () => ({ min: 1, max: 20, shiftMinutes: 528 })),
 };
 
@@ -87,10 +86,7 @@ export function getVacationDashboard(people, rules = DEFAULT_RULES, referenceISO
   };
 }
 
-/**
- * Conta quantas pessoas estão efetivamente trabalhando em cada dia da semana,
- * excluindo quem está de férias na data correspondente ou inativo.
- */
+
 export function countWorkingPerDay(people, weekDates) {
   return weekDates.map((dateISO, dayIdx) =>
     people.filter((p) => {
@@ -144,3 +140,19 @@ export function createVacation(person, inicio, fim, rules = DEFAULT_RULES) {
   }
   return { inicio, fim, abono: 0, obs: "" };
 }
+
+
+  const group = people.filter(
+    (p) => p.ativo !== false && !days.some((d) => isPersonOnVacation(p, weekDates[d]))
+  );
+  const rotated = new Map(
+    group.map((p, i) => {
+      const previous = group[(i - 1 + group.length) % group.length];
+      const off = [
+        ...p.off.filter((d) => !days.includes(d)),
+        ...previous.off.filter((d) => days.includes(d)),
+      ];
+      return [p.id, off.sort()];
+    })
+  );
+  return people.map((p) => (rotated.has(p.id) ? { ...p, off: rotated.get(p.id) } : p));
