@@ -35,10 +35,10 @@ Aplicação web full stack para montar a escala de trabalho de uma equipe, contr
 - Marcação de recebido, com opção de desfazer.
 - Totais de valores atrasados, a receber e recebidos.
 
-### Dados
+### Dados e segurança
 - Persistência em PostgreSQL, com gravação em transação.
-- Validação dos dados na API, incluindo datas inexistentes (como 31 de fevereiro).
-- Login com e-mail e senha: a senha é guardada como hash (scrypt), a sessão usa cookie `HttpOnly` e expira em 8 horas, e há limite de tentativas.
+- Validação de formato e calendário na API com Zod, barrando datas inexistentes (como 31 de fevereiro).
+- Login com e-mail e senha: a senha é guardada como hash (`scrypt`), a sessão usa cookie `HttpOnly` e expira em 8 horas, e há limite de tentativas.
 
 ## Tecnologias
 
@@ -50,6 +50,16 @@ Aplicação web full stack para montar a escala de trabalho de uma equipe, contr
 | Infraestrutura | Docker Compose, Nginx 1.27 |
 | Testes | Vitest |
 
+## Arquitetura
+
+O Nginx atua como ponto de entrada único da aplicação: serve os arquivos estáticos do front-end React (`/`) e a tela de cobranças (`public/`), além de fazer proxy reverso das requisições de `/api` para o servidor Express conectado ao PostgreSQL.
+
+## Capturas de tela
+
+<!-- Substitua pelos caminhos reais das suas imagens ou GIFs -->
+<!-- ![Grade semanal e indicadores](docs/escala-semanal.png) -->
+<!-- ![Painel de férias](docs/painel-ferias.png) -->
+
 ## Como rodar
 
 É preciso ter o [Docker Desktop](https://www.docker.com/products/docker-desktop/) instalado e em execução.
@@ -57,79 +67,5 @@ Aplicação web full stack para montar a escala de trabalho de uma equipe, contr
 1. Clone o repositório:
 
    ```bash
-   git clone https://github.com/Pedroh93/Gestao_Negocio.git
+   git clone [https://github.com/Pedroh93/Gestao_Negocio.git](https://github.com/Pedroh93/Gestao_Negocio.git)
    cd Gestao_Negocio
-   ```
-
-2. Crie um arquivo `.env` na raiz do projeto, com uma senha sua:
-
-   ```env
-   POSTGRES_PASSWORD=troque-por-uma-senha
-   WEB_PORT=8081
-   ```
-
-3. Salve o arquivo. Ele não é enviado ao Git.
-
-4. Suba os containers:
-
-   ```bash
-   docker compose up -d --build
-   ```
-
-5. Acesse [http://localhost:8081](http://localhost:8081) e crie sua conta.
-
-Para parar a aplicação, use `docker compose down`. Os dados são mantidos; o comando `docker compose down -v` apaga também o banco.
-
-## Testes
-
-Com o Node.js 20 instalado:
-
-```bash
-npm install
-npm test
-```
-
-Os testes cobrem as regras de datas, férias e conflitos em `src/lib`.
-
-## API
-
-| Método | Rota | Descrição |
-| --- | --- | --- |
-| GET | `/api/health` | Verifica a API e o banco |
-| POST | `/api/auth/register` | Cria uma conta |
-| POST | `/api/auth/login` | Entra na conta |
-| GET | `/api/auth/me` | Retorna o usuário logado |
-| POST | `/api/auth/logout` | Encerra a sessão |
-| GET | `/api/schedules` | Lista as escalas |
-| POST | `/api/schedules` | Cria uma escala |
-| GET | `/api/schedules/:id` | Retorna uma escala com os colaboradores |
-| PUT | `/api/schedules/:id` | Atualiza uma escala |
-| DELETE | `/api/schedules/:id` | Exclui uma escala |
-| GET, POST | `/api/schedules/:scheduleId/people` | Lista e cadastra colaboradores |
-| GET, PUT, DELETE | `/api/schedules/:scheduleId/people/:id` | Consulta, atualiza e exclui um colaborador |
-| GET, POST | `/api/receivables` | Lista e cadastra cobranças |
-| PUT, DELETE | `/api/receivables/:id` | Atualiza e exclui uma cobrança |
-| PUT | `/api/receivables/:id/payment` | Marca ou desfaz o recebimento |
-
-As rotas de escalas, colaboradores e cobranças exigem login.
-
-## Estrutura
-
-```text
-├── src/              # Front-end React
-│   └── lib/          # Regras de datas, escala e férias
-├── public/           # Tela de cobranças (HTML)
-├── server/
-│   ├── src/          # API Express
-│   └── sql/          # Criação das tabelas
-├── docker-compose.yml
-├── Dockerfile        # Build do front-end e Nginx
-└── nginx.conf
-```
-
-## Próximos passos
-
-- Validar saldo e sobreposição de períodos do mesmo colaborador no registro de férias.
-- Usar na interface as regras de `src/lib`, já cobertas por testes.
-- Recuperação de senha.
-- Testes automatizados da API.
